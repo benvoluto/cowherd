@@ -39,16 +39,10 @@ function install() {
   console.log(`${args.has('--apply') ? 'Installing' : 'Would install'} ${profile} and ${launcher}`);
   if (args.has('--zsh')) console.log(`Would add ~/.local/bin to PATH in ${shellFile} if needed.`);
   if (args.has('--herdr')) {
-    const herdrHome = process.env.HERDR_APP_HOME || join(home, '.config', 'herdr-app');
-    console.log(`Scratchpad mod: ${join(herdrHome, 'mods', 'scratchpad')}`);
-    const themeSetup = join(root, 'setup-herdr-theme');
-    if (args.has('--apply')) {
-      const mod = join(herdrHome, 'mods', 'scratchpad');
-      if (existsSync(mod)) throw new Error('A Scratchpad mod already exists. Nothing was overwritten.');
-      if (existsSync(profile) || existsSync(launcher)) throw new Error('That profile or launcher already exists. Nothing was overwritten.');
-      execFileSync(themeSetup, ['--apply'], { stdio: 'inherit' });
-      cpSync(join(root, 'integrations/herdr/scratchpad'), mod, { recursive: true, force: false, errorOnExist: true });
-    } else execFileSync(themeSetup, [], { stdio: 'inherit' });
+    if (args.has('--apply') && (existsSync(profile) || existsSync(launcher))) {
+      throw new Error('That profile or launcher already exists. Run ./setup-herdr --apply to install just the Cowherd layout.');
+    }
+    execFileSync(join(root, 'setup-herdr'), args.has('--apply') ? ['--apply'] : [], { stdio: 'inherit' });
   }
   if (!args.has('--apply')) return;
   if (existsSync(profile) || existsSync(launcher)) throw new Error('That profile or launcher already exists. Nothing was overwritten.');

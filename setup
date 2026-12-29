@@ -110,6 +110,6 @@ mkdir -p "$fonts"
 for font in Phosphor.ttf PiCards.ttf; do
   if [ ! -e "$fonts/$font" ]; then (set -C; tee "$fonts/$font" < "$work/$font" >/dev/null); fi
 done
-printf '%s\n' 'Setup finished. Add the Scratchpad block from README.md to your Herdr layout.' 'Select Pi Cards XL Inset Nerd Font Mono in your terminal or Herdr, then start a new Pi session.'
+printf '%s\n' 'Setup finished. The Cowherd layout includes Scratchpad at the top of the sidebar.' 'Select Pi Cards XL Inset Nerd Font Mono in your terminal or Herdr, then start a new Pi session.'
 if [ "$storage" = login ]; then printf '%s\n' 'Run ~/.local/bin/pi-followups and use /login before opening Scratchpad.'; fi
 if [ "$provider" != litellm ]; then printf 'Use /model in the portable Pi profile to select your %s model.\n' "$provider"; fi

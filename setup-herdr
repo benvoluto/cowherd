@@ -1,0 +1,30 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+home=${HERDR_APP_HOME:-$HOME/.config/herdr-app}
+case "${1:-}" in
+  '') printf 'Would install the Cowherd layout, theme, and Scratchpad mod under %s and switch the running Herdr window to Cowherd.\n' "$home"; exit 0 ;;
+  --apply) ;;
+  *) printf 'Usage: %s [--apply]\n' "$0" >&2; exit 2 ;;
+esac
+command -v herdr-app >/dev/null || { printf 'Put herdr-app on PATH first.\n' >&2; exit 1; }
+herdr-app status >/dev/null
+install_assets() {
+  while IFS='|' read -r source destination; do
+    target="$home/$destination"
+    if [ -e "$target" ] || [ -L "$target" ]; then
+      cmp -s "$root/integrations/herdr/$source" "$target" || { printf 'Refusing to replace %s\n' "$target" >&2; return 1; }
+    elif [ "$1" = copy ]; then
+      mkdir -p "$(dirname -- "$target")"
+      (umask 022; set -C; tee "$target" < "$root/integrations/herdr/$source" >/dev/null)
+    fi
+  done <<'ASSETS'
+themes/followups-light.json|themes/pi-scratchpad-light.json
+scratchpad/main.js|mods/scratchpad/main.js
+scratchpad/mod.json|mods/scratchpad/mod.json
+layouts/cowherd.json|layouts/cowherd.json
+ASSETS
+}
+install_assets check
+install_assets copy
+herdr-app do layout.switch '{"name":"cowherd"}'
