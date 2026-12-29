@@ -2,6 +2,8 @@
 
 # Cowherd
 
+<img width="1476" height="1121" alt="cowherd-screenshot" src="https://github.com/user-attachments/assets/2d8165be-919a-43ae-a08c-54bc7669d07f" />
+
 A portable set up for working on projects with multiple agent workers for more than just code, via Pi, Herdr and your API key. It offers project management (review a plan and let a supervisor coordinate up to five agents in separate
  Git worktrees, so independent tasks can move in parallel without editing the same checkout, and progress survives restarts), more readable tool output, and a persistent
  Scratchpad for quick questions. Point your agent here to try it, it won't overwrite your current configs if you have them.
