@@ -9,6 +9,8 @@ const STATUS = { working: 'Working', blocked: 'Needs you', done: 'Done', idle: '
 export default class CowherdSupervisor extends View {
   init() {
     this.task = InputState.new({ placeholder: 'First task (optional)' });
+    this.folder = InputState.new({ placeholder: 'Project folder (optional absolute path)' });
+    this.folderError = undefined;
     this.confirmStop = undefined;
   }
 
@@ -19,9 +21,11 @@ export default class CowherdSupervisor extends View {
     const body = v_flex().w_full().px(8).gap(4);
     body.child(div().text_size(13).font_semibold().child(`Agents · ${workers.length}/${SLOTS.length}`));
     const supervisor = group?.tabs.find((tab) => tab.name === 'Project Supervisor');
+    if (supervisor === undefined) body.child(Input.new(this.folder).h(24).px(4));
+    if (this.folderError !== undefined) body.child(div().text_size(11).child(this.folderError));
     body.child(div().id('cowherd-project-supervisor').h(24).text_size(12).cursor_pointer()
       .child(supervisor === undefined ? '+ Start Project Supervisor' : `Project Supervisor · ${STATUS[supervisor.status] ?? 'Open'}`)
-      .on_click(() => {
+      .on_click((_event, context) => {
         const current = spaces().find((space) => space.machine === null && space.name === GROUP);
         const running = current?.tabs.find((tab) => tab.name === 'Project Supervisor');
         if (current !== undefined && running !== undefined) {
@@ -30,8 +34,15 @@ export default class CowherdSupervisor extends View {
           return;
         }
         const argv = ['/bin/sh', '-c', 'export COWHERD_ROLE=supervisor COWHERD_ULTRACODE=off; exec "$HOME/.local/bin/pi-followups" "$@"', 'cowherd-supervisor'];
-        const task = 'Use cowherd_workers to resume an existing workflow. Otherwise read PLAN.md if present or draft a plan with the user, then register its steps and dependencies with cowherd_plan for approval. Dispatch independent approved steps in parallel with cowherd_spawn. Review reports and integrate via cowherd_integrate. Stop on blockers or conflicts. Verify the integration branch before offering cowherd_publish. Do not push or merge through the shell.';
-        const options = { argv, task, folder: focused()?.cwd ?? undefined };
+        const requestedFolder = this.folder.value().trim();
+        if (requestedFolder.length > 0 && !requestedFolder.startsWith('/')) {
+          this.folderError = 'Enter an absolute folder path.';
+          context.notify();
+          return;
+        }
+        this.folderError = undefined;
+        const task = 'Use cowherd_workers to resume an existing workflow. For an ordinary folder, offer cowherd_local_folder to prepare it. Read PLAN.md if present or draft a plan with the user, then use cowherd_plan for approval. Dispatch independent steps with cowherd_spawn, review reports, and integrate with cowherd_integrate. Stop on blockers or conflicts. After verification, use cowherd_apply for local folders or offer cowherd_publish for Git projects. Do not push or merge through the shell.';
+        const options = { argv, task, folder: requestedFolder.length > 0 ? requestedFolder : focused()?.cwd ?? undefined };
         if (current === undefined) run('space.new', { ...options, name: GROUP, tab: 'Project Supervisor' });
         else {
           run('tab.new', { ...options, space: current.id, name: 'Project Supervisor' });

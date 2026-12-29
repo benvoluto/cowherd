@@ -2,7 +2,8 @@ import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { execFileSync } from 'node:child_process';
 import { renameSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { getWorkflow, planSchema, runGit, validatePlan } from './workflow.ts';
+import { getWorkflow, isLocalFolder, planSchema, runGit, validatePlan } from './workflow.ts';
+import { hasCommit, hasGitRepository, initializeLocalFolder, listSnapshotFiles, snapshotLocalFolder } from './local-folder.ts';
 import { Type } from 'typebox';
 import { Check } from 'typebox/value';
 
@@ -48,11 +49,37 @@ export default function registerProjectSupervisor(pi: ExtensionAPI) {
   if (process.env.COWHERD_ROLE !== 'supervisor') return;
 
   pi.registerTool({
+    name: 'cowherd_local_folder', label: 'Prepare local folder',
+    description: 'Prepare the current ordinary folder for local-only Cowherd workflows. Ask before adding private Git metadata and snapshotting the visible files; do not use this for an existing repository.',
+    parameters: Type.Object({}),
+    async execute(_id, _parameters, _signal, _update, context) {
+      const folder = context.cwd;
+      if (!context.hasUI) return result('Preparing a local folder requires user approval.');
+      if (!hasGitRepository(folder)) {
+        if (!await context.ui.confirm('Prepare this local folder?', `${folder}\n\nAdd hidden Git metadata for worktree isolation. No remote is configured and files will not be uploaded.`)) {
+          return result('Folder preparation declined.');
+        }
+        initializeLocalFolder(folder);
+      }
+      if (!isLocalFolder(folder)) return result('This is an existing Git repository. Use the standard project workflow.');
+      if (hasCommit(folder)) return result('This local folder already has a snapshot.');
+      const files = listSnapshotFiles(folder);
+      const preview = files.slice(0, 50).map((file) => JSON.stringify(file)).join('\n');
+      const suffix = files.length > 50 ? `\n…and ${files.length - 50} more visible files.` : '';
+      if (!await context.ui.confirm('Snapshot the local folder?', `${folder}\n\nSave ${files.length} visible, unignored files to local Git history. Remove sensitive files first.\n\n${preview}${suffix}`)) {
+        return result('Snapshot declined. Hidden Git metadata exists, but no files were staged.');
+      }
+      snapshotLocalFolder({ folder, files });
+      return result('Local snapshot saved. Approve a plan to create isolated worker worktrees.');
+    },
+  });
+  pi.registerTool({
     name: 'cowherd_plan', label: 'Approve project plan',
     description: 'Save a reviewed plan with explicit dependencies and create an integration branch. Requires an existing Git commit and explicit approval.',
     parameters: Type.Object({ steps: planSchema }),
     async execute(_id, parameters, _signal, _update, context) {
       validatePlan(parameters.steps);
+      if (!hasGitRepository(context.cwd) || !hasCommit(context.cwd)) return result('Prepare the local folder with cowherd_local_folder before approving a plan.');
       const description = parameters.steps.map((step) => `${step.id} (requires: ${step.requires.join(', ') || 'none'}): ${step.task}`).join('\n\n');
       if (!context.hasUI || !await context.ui.confirm('Approve Cowherd project plan?', `${context.cwd}\n\n${description}`)) {
         return result('Plan not approved.');
@@ -67,7 +94,8 @@ export default function registerProjectSupervisor(pi: ExtensionAPI) {
     async execute(_id, _parameters, _signal, _update, context) {
       const tabs = getGroup()?.tabs.filter((tab) => slots.includes(tab.name)) ?? [];
       return result(JSON.stringify({ workers: tabs.map((tab) => ({ slot: tab.name, status: tab.terminals.map((terminal) => terminal.status) })),
-        workflow: getWorkflow(context.cwd).status(),
+        mode: hasGitRepository(context.cwd) ? (isLocalFolder(context.cwd) ? 'local-folder' : 'git') : 'unconfigured-folder',
+        workflow: hasGitRepository(context.cwd) && hasCommit(context.cwd) ? getWorkflow(context.cwd).status() : null,
       }, null, 2));
     },
   });
@@ -114,10 +142,28 @@ export default function registerProjectSupervisor(pi: ExtensionAPI) {
     },
   });
   pi.registerTool({
+    name: 'cowherd_apply', label: 'Apply changes to local folder',
+    description: 'After verification, request approval to fast-forward the original local folder to the integrated result. Cannot upload or overwrite divergent local changes.',
+    parameters: Type.Object({}),
+    async execute(_id, _parameters, _signal, _update, context) {
+      if (!isLocalFolder(context.cwd)) return result('Apply is only available in local-folder workflows.');
+      const workflow = getWorkflow(context.cwd);
+      const state = workflow.status();
+      if (state === null || state.steps.some((step) => step.job?.integrated !== true)) return result('Integrate every step before applying.');
+      const commit = runGit({ folder: state.integration, args: ['rev-parse', '--verify', `refs/heads/${state.branch}^{commit}`] });
+      const folder = runGit({ folder: context.cwd, args: ['rev-parse', '--show-toplevel'] });
+      if (!context.hasUI || !await context.ui.confirm('Apply changes to the original folder?', `${folder}\n\nApply ${commit} locally. Nothing will be pushed.`)) {
+        return result('Apply declined.');
+      }
+      return result(`Applied changes to ${workflow.applyLocal({ commit })}. Nothing was pushed.`);
+    },
+  });
+  pi.registerTool({
     name: 'cowherd_publish', label: 'Push integration branch',
     description: 'After all approved steps are integrated and verified, request approval to push the exact integration commit to its own branch on origin. Does not merge or open a pull request.',
     parameters: Type.Object({}),
     async execute(_id, _parameters, _signal, _update, context) {
+      if (isLocalFolder(context.cwd)) return result('Local folders cannot publish. Use cowherd_apply instead.');
       const workflow = getWorkflow(context.cwd);
       const state = workflow.status();
       if (state === null || state.steps.some((step) => step.job?.integrated !== true)) return result('Integrate every step before publishing.');
