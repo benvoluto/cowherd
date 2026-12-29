@@ -19,7 +19,9 @@ install_assets() {
           'layouts/cowherd.json:8f14cae1b5faa4b129732ff968d95c38112459982e9d9815f5fe71a47a374a33  -'|\
           'layouts/cowherd.json:058e867ee5c1eb73a9d6a44bf3d6f1ea688f1e274049f6a25cb00be43b06d8ac  -'|\
           'mods/supervisor/main.js:2ca8e8008a44e2b6a20c81f359de6c082471d1a6d61a10257933e856ed634550  -'|\
-          'mods/supervisor/main.js:a2c96f84d36a3450284dfdc11a124c6f3b79f3279a28b4f08c61458da82719dd  -')
+          'layouts/cowherd.json:ab6bc884a6062468db01b355439364c8c5bf7579489e856910b0610adc6bb958  -'|\
+          'mods/supervisor/main.js:a2c96f84d36a3450284dfdc11a124c6f3b79f3279a28b4f08c61458da82719dd  -'|\
+          'mods/supervisor/main.js:8e68cb0a24cef03c1fe00b287ac3acdb23be1bd552626913ef01ce47d037a992  -')
             [ ! -L "$target" ] || return 1
             if [ "$1" = copy ]; then cp "$root/integrations/herdr/$source" "$target"; fi ;;
           *) printf 'Refusing to replace %s\n' "$target" >&2; return 1 ;;
@@ -41,15 +43,19 @@ ASSETS
 profile=${XDG_CONFIG_HOME:-$HOME/.config}/followups/pi-agent
 install_extension() {
   [ -f "$profile/settings.json" ] || return 0
-  for file in workflow.ts index.ts; do
+  for file in local-folder.ts workflow.ts index.ts; do
     extension="$profile/extensions/project-supervisor/$file"
     source_extension="$root/integrations/pi/project-supervisor/$file"
     if [ -e "$extension" ] || [ -L "$extension" ]; then
       if cmp -s "$source_extension" "$extension"; then continue; fi
-      if [ "$file" != index.ts ] || [ -L "$extension" ] ||
-        [ "$(shasum -a 256 < "$extension")" != '4afd08a2cd44df38219def52baeb9d8630a9dd2ab3a722e29b699dc7954b51b9  -' ]; then
-        printf 'Refusing to replace %s\n' "$extension" >&2; return 1
-      fi
+      [ ! -L "$extension" ] || return 1
+      checksum=$(shasum -a 256 < "$extension")
+      case "$file:$checksum" in
+        'index.ts:4afd08a2cd44df38219def52baeb9d8630a9dd2ab3a722e29b699dc7954b51b9  -'|\
+        'index.ts:2f915abe7a016850ff68fa25f758880695e9af4de0a2ab6b8cb2ff8cba63ec66  -'|\
+        'workflow.ts:7d16615efa5c0d40fd5313cf8554a789c98de0f9ea9ef0fa7829d9bf9ab79843  -') ;;
+        *) printf 'Refusing to replace %s\n' "$extension" >&2; return 1 ;;
+      esac
       if [ "$1" = copy ]; then cp "$source_extension" "$extension"; fi
     elif [ "$1" = copy ]; then
       mkdir -p "$(dirname -- "$extension")"

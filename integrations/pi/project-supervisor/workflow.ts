@@ -27,10 +27,17 @@ const stateSchema = Type.Object({
 export type Plan = typeof planSchema.static;
 type State = typeof stateSchema.static;
 
-export function runGit(options: { folder: string; args: string[] }) {
-  return execFileSync('git', ['-C', options.folder, ...options.args], {
+export const localBranch = 'cowherd-local';
+
+export function runGit(options: { folder: string; args: string[]; preserveWhitespace?: boolean }) {
+  const output = execFileSync('git', ['-C', options.folder, ...options.args], {
     encoding: 'utf8', timeout: 60_000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' }, stdio: ['ignore', 'pipe', 'pipe'],
-  }).trim();
+  });
+  return options.preserveWhitespace === true ? output : output.trim();
+}
+
+export function isLocalFolder(folder: string) {
+  return runGit({ folder, args: ['config', '--local', '--default', 'false', '--get', 'cowherd.localFolder'] }) === 'true';
 }
 
 export function validatePlan(plan: Plan) {
@@ -158,10 +165,33 @@ export function getWorkflow(folder: string) {
         return paths.branch;
       });
     },
+    applyLocal(expected: { commit: string }) {
+      return withLock(() => {
+        const state = load();
+        if (!isLocalFolder(folder)) throw new Error('Apply is only available for Cowherd local folders.');
+        if (state.plan.some((step) => !Object.hasOwn(state.jobs, step.id) || state.jobs[step.id]?.integrated !== true)) {
+          throw new Error('Finish integrating every approved plan step before applying.');
+        }
+        const { branch } = getPaths(state);
+        const commit = runGit({ folder, args: ['rev-parse', '--verify', `refs/heads/${branch}^{commit}`] });
+        if (commit !== expected.commit) throw new Error('The integration commit changed. Request approval again.');
+        const target = runGit({ folder, args: ['rev-parse', '--show-toplevel'] });
+        if (runGit({ folder: target, args: ['branch', '--show-current'] }) !== localBranch ||
+          runGit({ folder: target, args: ['status', '--porcelain', '--untracked-files=no'] }).length > 0) {
+          throw new Error('Open the clean original Cowherd folder on its local branch before applying.');
+        }
+        const head = runGit({ folder: target, args: ['rev-parse', 'HEAD'] });
+        if (head === commit) return target;
+        if (head !== state.base) throw new Error('The original folder has advanced. Cowherd will not replace your changes.');
+        runGit({ folder: target, args: ['merge', '--ff-only', '--no-overwrite-ignore', '--', commit] });
+        return target;
+      });
+    },
     publish(expected: { branch: string; remote: string; commit: string }) {
       return withLock(() => {
         const state = load();
         const { branch, integration } = getPaths(state);
+        if (isLocalFolder(folder)) throw new Error('Local-folder workflows cannot be published. Use Apply to local folder.');
         if (state.plan.some((step) => !Object.hasOwn(state.jobs, step.id) || state.jobs[step.id]?.integrated !== true)) {
           throw new Error('Finish integrating every approved plan step before publishing.');
         }

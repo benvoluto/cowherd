@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { getWorkflow, runGit, validatePlan } from '../../integrations/pi/project-supervisor/workflow.ts';
+import { initializeLocalFolder, listSnapshotFiles, snapshotLocalFolder } from '../../integrations/pi/project-supervisor/local-folder.ts';
 
 function createRepository(context) {
   const root = mkdtempSync(join(tmpdir(), 'cowherd-workflow-test-'));
@@ -78,6 +79,35 @@ test('conflicting worker merges are aborted without advancing integration', (con
   assert.equal(runGit({ folder: integration, args: ['rev-parse', 'HEAD'] }), before);
   assert.equal(runGit({ folder: integration, args: ['status', '--porcelain'] }), '');
   assert.equal(workflow.status().steps[1].job.integrated, false);
+});
+
+test('ordinary folders apply isolated text edits locally without publishing or overwriting changes', (context) => {
+  const folder = mkdtempSync(join(tmpdir(), 'cowherd-text-folder-'));
+  context.after(() => rmSync(folder, { recursive: true, force: true }));
+  writeFileSync(join(folder, 'notes.txt'), 'Original notes\n');
+  writeFileSync(join(folder, '.private'), 'not in worker snapshot');
+  initializeLocalFolder(folder);
+  const files = listSnapshotFiles(folder);
+  assert.deepEqual(files, ['notes.txt']);
+  snapshotLocalFolder({ folder, files });
+  const workflow = getWorkflow(folder);
+  const branch = workflow.create([{ id: 'edit', task: 'Edit notes', requires: [] }]);
+  const jobs = [];
+  workflow.dispatch({ id: 'edit', slot: 'Agent 1', start: (job) => jobs.push(job) });
+  assert.equal(existsSync(join(jobs[0].folder, '.private')), false);
+  const commit = finishWorker({ job: jobs[0], file: 'notes.txt', content: 'Edited notes\n' });
+  workflow.integrate({ id: 'edit', commit });
+  const integrationCommit = runGit({ folder: workflow.status().integration, args: ['rev-parse', 'HEAD'] });
+  assert.equal(readFileSync(join(folder, 'notes.txt'), 'utf8'), 'Original notes\n');
+  assert.throws(() => workflow.publish({ branch, remote: '', commit: integrationCommit }), /cannot be published/);
+  writeFileSync(join(folder, 'notes.txt'), 'User draft\n');
+  assert.throws(() => workflow.applyLocal({ commit: integrationCommit }), /clean original/);
+  assert.equal(readFileSync(join(folder, 'notes.txt'), 'utf8'), 'User draft\n');
+  writeFileSync(join(folder, 'notes.txt'), 'Original notes\n');
+  workflow.applyLocal({ commit: integrationCommit });
+  assert.equal(readFileSync(join(folder, 'notes.txt'), 'utf8'), 'Edited notes\n');
+  assert.equal(readFileSync(join(folder, '.private'), 'utf8'), 'not in worker snapshot');
+  assert.equal(runGit({ folder, args: ['remote'] }), '');
 });
 
 test('plan validation rejects unknown prerequisites and cycles', () => {
