@@ -1,6 +1,6 @@
 # Cowherd
 
-Portable Pi tool cards and an optional Herdr sidebar Scratchpad. Start with [Portable Setup](PORTABLE-SETUP.md) to create an isolated profile and connect your own model provider. No work dashboard, project service, or private provider settings are included.
+Portable Pi tool cards and an optional Herdr sidebar Scratchpad. Start with [Portable Setup](PORTABLE-SETUP.md) to create an isolated profile and connect your own model provider. The optional [Followups inbox](FOLLOWUPS.md) reads GitHub and Slack with your own credentials. No work dashboard, project service, or private provider settings are included.
 
 ## New Mac: guided setup
 
@@ -29,4 +29,33 @@ The isolated Pi profile uses `followups-light/system`. The Cowherd Herdr layout 
 
 Select **Scratchpad** to open or resume Pi. The conversation is stored in the isolated Pi profile, keyed to the scratchpad data directory. Make sure Pi is on Herdr's launch `PATH`; if it is not, configure Herdr's environment before opening the scratchpad.
 
-Use `node --test scripts/environment/portable.test.js` to check the installer. To validate the Herdr mod locally, run `herdr-app check integrations/herdr/scratchpad`.
+## Supervise a local project
+
+Open a Git checkout with at least one commit in a Herdr terminal, then click **Start Project Supervisor**. The supervisor reads `PLAN.md` or drafts a plan with you. It registers the reviewed plan as steps with IDs and prerequisites. Cowherd rejects missing dependencies and cycles, and won't dispatch a dependent step until its prerequisites have been integrated.
+
+Independent steps can run at the same time. Each approved dispatch creates its own branch and worktree from the integration branch. Workers commit in their own checkout and report whether they are ready or blocked. The supervisor can inspect those reports and, after you approve the reported commit, merge ready changes into the dedicated `cowherd/<run>/integration` branch. A merge conflict aborts without advancing that branch; coordinate the fix before retrying. Close finished worker tabs to free slots.
+
+Plans, assignments, and reports survive supervisor restarts. Reopen the same repository and ask the supervisor to resume. Cowherd keeps one approved workflow per Git repository and retains its worktrees and records under `cowherd/` in the Git common directory. It does not automatically remove them or reset a finished workflow. The original checkout and branch are not changed. Only committed content is available in the worker worktrees; commit any intended base changes before approving the plan.
+
+After all steps are integrated, verify the integration checkout and ask the supervisor to publish. It shows the exact commit and destination for approval, then pushes only the Cowherd integration branch to `origin`. It never force-pushes, pushes to the default branch, opens a pull request, or merges on GitHub. The supervisor and its workers share the sidebar’s five worker slots with manual agents and use the explicit Cowherd dispatch tools instead of auto-enabling Ultracode.
+
+## Start workers manually
+
+The Cowherd sidebar can start up to five Pi agents in a dedicated **Cowherd Agents** space. Open the directory you want the agent to work in, optionally enter its first task, then select **Start Pi agent**. Click an agent to open its tab and interact with it. The list shows Herdr’s reported status, and **Stop** requires confirmation before closing the tab. Closing a tab frees its slot. Keep the managed tab names unchanged so Cowherd can identify them.
+
+The sidebar’s five slots are manually supervised. Agents use the installed Pi profile and may share the same working tree. Choose separate Git worktrees before starting agents that will edit in parallel.
+
+### Ultracode
+
+The base Pi profile includes `pi-ultracode@0.11.2`. Pi fetches it on first launch. Normal Cowherd sessions, including agents launched from the sidebar, start in adaptive Ultracode mode. Scratchpad does not enable Ultracode by default. Run `/ultracode status` to check the mode, `/ultracode off` to turn it off for the session, or start with `COWHERD_ULTRACODE=off` to skip automatic activation. Ultracode’s internal workflow agents are separate from the five sidebar slots.
+
+For an existing portable profile, add the package and update the launcher without replacing the profile or its credentials:
+
+```sh
+PI_CODING_AGENT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/followups/pi-agent" pi install npm:pi-ultracode@0.11.2
+install -m 755 config/shell/pi-followups "$HOME/.local/bin/pi-followups"
+```
+
+On an existing install, rerun `./setup-herdr --apply` with Herdr open. It upgrades the prior unmodified Cowherd layout, but won’t replace a customized one.
+
+Use `npm ci && npm test` to check the installer, agent limit, dependency graph, and worktree integration with a local test remote. To validate the Herdr mod locally, run `herdr-app check integrations/herdr/scratchpad`.

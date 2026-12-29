@@ -30,11 +30,11 @@ test('portable install keeps existing Pi settings and previews before changing Z
 
   const executable = join(home, '.pi', 'agent', 'bin');
   mkdirSync(executable);
-  writeFileSync(join(executable, 'pi'), '#!/bin/sh\nprintf "%s|%s" "$PI_CODING_AGENT_DIR" "${PI_IMAGE_PROTOCOL:-auto}"\n', { mode: 0o755 });
+  writeFileSync(join(executable, 'pi'), '#!/bin/sh\nprintf "%s|%s|%s" "$PI_CODING_AGENT_DIR" "${PI_IMAGE_PROTOCOL:-auto}" "$*"\n', { mode: 0o755 });
   const launch = (settings) => spawnSync(join(home, '.local', 'bin', 'pi-followups'), [], {
     env: { ...env, ...settings }, encoding: 'utf8',
   }).stdout;
-  assert.equal(launch({ HC_TERMINAL_ID: 'test' }), `${profile}|kitty`);
-  assert.equal(launch({ HC_TERMINAL_ID: 'test', PI_IMAGE_PROTOCOL: 'none' }), `${profile}|none`);
-  assert.equal(launch({ TERM_PROGRAM: 'Apple_Terminal' }), `${profile}|auto`);
+  assert.equal(launch({ HC_TERMINAL_ID: 'test' }), `${profile}|kitty|--ultracode`);
+  assert.equal(launch({ HC_TERMINAL_ID: 'test', PI_IMAGE_PROTOCOL: 'none', FOLLOWUPS_SCRATCHPAD: '1' }), `${profile}|none|`);
+  assert.equal(launch({ TERM_PROGRAM: 'Apple_Terminal', COWHERD_ULTRACODE: 'off' }), `${profile}|auto|`);
 });

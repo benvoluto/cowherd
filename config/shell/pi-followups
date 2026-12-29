@@ -30,6 +30,10 @@ fi
 if [ -z "${PI_IMAGE_PROTOCOL+x}" ] && [ -z "${TMUX:-}" ] && [ -n "${HC_TERMINAL_ID:-}" ]; then
   export PI_IMAGE_PROTOCOL=kitty
 fi
+if [ "${FOLLOWUPS_SCRATCHPAD:-}" != 1 ] && [ "${COWHERD_ULTRACODE:-}" != off ] &&
+  grep -Eq '"npm:pi-ultracode(@[^" ]+)?"' "$profile/settings.json"; then
+  set -- --ultracode "$@"
+fi
 if [ -n "${FOLLOWUPS_OP_ENV_FILE:-}" ]; then
   if ! command -v op >/dev/null 2>&1; then
     printf '%s\n' 'FOLLOWUPS_OP_ENV_FILE is set but the 1Password CLI is not available.' >&2

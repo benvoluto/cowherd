@@ -3,7 +3,7 @@ set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 home=${HERDR_APP_HOME:-$HOME/.config/herdr-app}
 case "${1:-}" in
-  '') printf 'Would install the Cowherd layout, theme, and Scratchpad mod under %s and switch the running Herdr window to Cowherd.\n' "$home"; exit 0 ;;
+  '') printf 'Would install the Cowherd layout, theme, Scratchpad, and agent supervisor under %s and switch the running Herdr window to Cowherd.\n' "$home"; exit 0 ;;
   --apply) ;;
   *) printf 'Usage: %s [--apply]\n' "$0" >&2; exit 2 ;;
 esac
@@ -13,7 +13,18 @@ install_assets() {
   while IFS='|' read -r source destination; do
     target="$home/$destination"
     if [ -e "$target" ] || [ -L "$target" ]; then
-      cmp -s "$root/integrations/herdr/$source" "$target" || { printf 'Refusing to replace %s\n' "$target" >&2; return 1; }
+      if ! cmp -s "$root/integrations/herdr/$source" "$target"; then
+        checksum=$(shasum -a 256 < "$target")
+        case "$destination:$checksum" in
+          'layouts/cowherd.json:8f14cae1b5faa4b129732ff968d95c38112459982e9d9815f5fe71a47a374a33  -'|\
+          'layouts/cowherd.json:058e867ee5c1eb73a9d6a44bf3d6f1ea688f1e274049f6a25cb00be43b06d8ac  -'|\
+          'mods/supervisor/main.js:2ca8e8008a44e2b6a20c81f359de6c082471d1a6d61a10257933e856ed634550  -'|\
+          'mods/supervisor/main.js:a2c96f84d36a3450284dfdc11a124c6f3b79f3279a28b4f08c61458da82719dd  -')
+            [ ! -L "$target" ] || return 1
+            if [ "$1" = copy ]; then cp "$root/integrations/herdr/$source" "$target"; fi ;;
+          *) printf 'Refusing to replace %s\n' "$target" >&2; return 1 ;;
+        esac
+      fi
     elif [ "$1" = copy ]; then
       mkdir -p "$(dirname -- "$target")"
       (umask 022; set -C; tee "$target" < "$root/integrations/herdr/$source" >/dev/null)
@@ -22,9 +33,32 @@ install_assets() {
 themes/followups-light.json|themes/pi-scratchpad-light.json
 scratchpad/main.js|mods/scratchpad/main.js
 scratchpad/mod.json|mods/scratchpad/mod.json
+supervisor/main.js|mods/supervisor/main.js
+supervisor/mod.json|mods/supervisor/mod.json
 layouts/cowherd.json|layouts/cowherd.json
 ASSETS
 }
+profile=${XDG_CONFIG_HOME:-$HOME/.config}/followups/pi-agent
+install_extension() {
+  [ -f "$profile/settings.json" ] || return 0
+  for file in workflow.ts index.ts; do
+    extension="$profile/extensions/project-supervisor/$file"
+    source_extension="$root/integrations/pi/project-supervisor/$file"
+    if [ -e "$extension" ] || [ -L "$extension" ]; then
+      if cmp -s "$source_extension" "$extension"; then continue; fi
+      if [ "$file" != index.ts ] || [ -L "$extension" ] ||
+        [ "$(shasum -a 256 < "$extension")" != '4afd08a2cd44df38219def52baeb9d8630a9dd2ab3a722e29b699dc7954b51b9  -' ]; then
+        printf 'Refusing to replace %s\n' "$extension" >&2; return 1
+      fi
+      if [ "$1" = copy ]; then cp "$source_extension" "$extension"; fi
+    elif [ "$1" = copy ]; then
+      mkdir -p "$(dirname -- "$extension")"
+      (umask 022; set -C; tee "$extension" < "$source_extension" >/dev/null)
+    fi
+  done
+}
 install_assets check
+install_extension check
+install_extension copy
 install_assets copy
 herdr-app do layout.switch '{"name":"cowherd"}'
