@@ -113,3 +113,13 @@ done
 printf '%s\n' 'Setup finished. The Cowherd layout includes Scratchpad at the top of the sidebar.' 'Select Pi Cards XL Inset Nerd Font Mono in your terminal or Herdr, then start a new Pi session.'
 if [ "$storage" = login ]; then printf '%s\n' 'Run ~/.local/bin/pi-followups and use /login before opening Scratchpad.'; fi
 if [ "$provider" != litellm ]; then printf 'Use /model in the portable Pi profile to select your %s model.\n' "$provider"; fi
+printf 'Configure the optional read-only Followups inbox? [y/N]: '
+if IFS= read -r followups; then
+  case "$followups" in
+    y|Y)
+      printf 'Include GitHub? [yes/no]: '; IFS= read -r github
+      printf 'Slack member ID (or - to skip Slack): '; IFS= read -r slack_member
+      "$HOME/.local/bin/cowherd-followups" configure "$github" "$slack_member"
+      printf '%s\n' 'For GitHub, authenticate with gh auth login. For Slack, supply COWHERD_SLACK_TOKEN through your secret manager. See README.md.' ;;
+  esac
+fi

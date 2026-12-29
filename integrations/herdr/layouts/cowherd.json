@@ -13,7 +13,7 @@
       "children": [
         { "id": "scratchpad-sidebar", "type": "block", "size": { "px": 32 }, "content": { "mod": "scratchpad" } },
         { "id": "spaces", "type": "block", "content": { "mod": "spaces" } },
-        { "id": "agents", "type": "block", "content": { "mod": "agents" } }
+        { "id": "cowherd-supervisor", "type": "block", "size": { "px": 216 }, "content": { "mod": "supervisor" } }
       ]
     },
     {
