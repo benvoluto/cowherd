@@ -1,0 +1,115 @@
+#!/bin/sh
+set -eu
+cd "$(dirname -- "$0")"
+if [ "$(uname -s)" != Darwin ] || [ ! -t 0 ]; then
+  printf '%s\n' 'Run ./setup interactively on macOS. For Pi-only automation, use ./setup-portable.' >&2
+  exit 1
+fi
+PATH="$HOME/.pi/agent/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+export PATH
+PATH="/opt/homebrew/opt/node@22/bin:/usr/local/opt/node@22/bin:$PATH"
+node_ready() {
+  command -v node >/dev/null && node -e 'var version = process.versions.node.split(".").map(Number); process.exit(version[0] > 22 || (version[0] === 22 && version[1] >= 19) ? 0 : 1)'
+}
+missing=''
+node_ready || missing="$missing Node.js"
+for program in pi herdr-app uv; do
+  command -v "$program" >/dev/null || missing="$missing $program"
+done
+if [ -n "$missing" ]; then
+  if ! command -v herdr-app >/dev/null && [ "$(uname -m)" != arm64 ]; then
+    printf 'The Homebrew Herdr app requires Apple Silicon. Install a compatible Herdr app or use Pi-only setup.\n' >&2
+    exit 1
+  fi
+  printf 'Missing or outdated:%s. Install now using Homebrew and npm? [y/N]: ' "$missing"
+  IFS= read -r install_dependencies
+  case "$install_dependencies" in y|Y) ;; *) exit 0 ;; esac
+  if ! command -v brew >/dev/null; then
+    printf 'Homebrew is missing. Install it from brew.sh now? [y/N]: '
+    IFS= read -r install_brew
+    case "$install_brew" in y|Y) ;; *) exit 0 ;; esac
+    installer=$(mktemp)
+    trap 'rm -f "$installer"' EXIT
+    curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh -o "$installer"
+    /bin/bash "$installer"
+    rm -f "$installer"
+    trap - EXIT
+  fi
+  if ! node_ready; then brew install node@22; fi
+  if ! command -v uv >/dev/null; then brew install uv; fi
+  if ! command -v pi >/dev/null; then npm install --global --prefix "$HOME/.local" @earendil-works/pi-coding-agent@1.12.0; fi
+  if ! command -v herdr-app >/dev/null; then
+    brew install --cask herdr-app
+    open -a Herdr
+    printf 'Open the Herdr layout you want to theme, then press Return: '
+    IFS= read -r confirmation
+  fi
+fi
+./setup-portable >/dev/null
+for program in pi herdr-app uv curl unzip tar; do
+  command -v "$program" >/dev/null || { printf 'Missing %s. See README.md for prerequisites.\n' "$program" >&2; exit 1; }
+done
+printf 'Provider [anthropic/openai/litellm]: '
+IFS= read -r provider
+set -- --herdr
+case "$provider" in
+  anthropic) variable=ANTHROPIC_API_KEY ;;
+  openai) variable=OPENAI_API_KEY ;;
+  litellm)
+    variable=LITELLM_API_KEY
+    printf 'LiteLLM API base URL (no credentials): '; IFS= read -r endpoint
+    printf 'LiteLLM model ID: '; IFS= read -r model
+    set -- "$@" --litellm-url "$endpoint" --model "$model" ;;
+  *) printf 'Choose anthropic, openai, or litellm.\n' >&2; exit 2 ;;
+esac
+printf 'Credential source [1password/keychain/environment/login]: '
+IFS= read -r storage
+keychain= op_file=
+case "$storage" in
+  1password)
+    command -v op >/dev/null || { printf 'Install and sign in to the op CLI first.\n' >&2; exit 1; }
+    printf 'Path to an existing private file containing an op:// reference for %s (not a raw key): ' "$variable"
+    IFS= read -r op_file
+    case "$op_file" in /*) ;; *) printf 'Use an absolute path.\n' >&2; exit 2 ;; esac
+    [ -r "$op_file" ] || { printf 'Cannot read reference file.\n' >&2; exit 2; } ;;
+  keychain)
+    keychain="pi-scratchpad-$provider"
+    printf 'In Keychain Access, create a generic password named %s, account %s, with your API key.\n' "$keychain" "$(id -un)"
+    printf 'Press Return once saved: '; IFS= read -r confirmation
+    security find-generic-password -s "$keychain" -a "$(id -un)" >/dev/null 2>&1 || { printf 'Keychain item not found.\n' >&2; exit 1; } ;;
+  environment) printf 'Supply %s to Pi and to Herdr through your own secret manager.\n' "$variable" ;;
+  login) [ "$provider" != litellm ] || { printf 'LiteLLM needs an API key.\n' >&2; exit 2; } ;;
+  *) exit 2 ;;
+esac
+printf 'Inline images [auto/herdr/kitty/iterm2/none; Return for auto]: '
+IFS= read -r images
+case "$images" in ''|auto) images= ;; herdr|kitty) images=kitty ;; iterm2|none) ;; *) exit 2 ;; esac
+printf 'Add ~/.local/bin to Zsh PATH? [y/N]: '; IFS= read -r add_path
+case "$add_path" in y|Y) set -- "$@" --zsh ;; esac
+./setup-portable "$@"
+printf '\nThis also downloads pinned Meslo and Phosphor fonts and installs them in ~/Library/Fonts.\nApply setup? [y/N]: '
+IFS= read -r apply
+case "$apply" in y|Y) ;; *) exit 0 ;; esac
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+curl -fsSL https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/Meslo.zip -o "$work/meslo.zip"
+unzip -p "$work/meslo.zip" MesloLGSDZNerdFontMono-Regular.ttf > "$work/meslo.ttf"
+curl -fsSL https://registry.npmjs.org/@phosphor-icons/web/-/web-2.1.2.tgz -o "$work/phosphor.tgz"
+tar -xOf "$work/phosphor.tgz" package/src/regular/Phosphor.ttf > "$work/Phosphor.ttf"
+uv run --no-project --with fonttools==4.59.2 scripts/environment/build-pi-icon-font.py "$work/meslo.ttf" "$work/Phosphor.ttf" "$work/PiCards.ttf"
+fonts="$HOME/Library/Fonts"
+for font in Phosphor.ttf PiCards.ttf; do
+  if [ -e "$fonts/$font" ] || [ -L "$fonts/$font" ]; then
+    cmp -s "$work/$font" "$fonts/$font" || { printf 'Refusing to overwrite %s/%s\n' "$fonts" "$font" >&2; exit 1; }
+  fi
+done
+./setup-portable "$@" --apply
+profile="${XDG_CONFIG_HOME:-$HOME/.config}/followups/pi-agent"
+(umask 077; set -C; printf '%s\n' "$variable" "$keychain" "$op_file" "$images" > "$profile/launch.conf")
+mkdir -p "$fonts"
+for font in Phosphor.ttf PiCards.ttf; do
+  if [ ! -e "$fonts/$font" ]; then (set -C; tee "$fonts/$font" < "$work/$font" >/dev/null); fi
+done
+printf '%s\n' 'Setup finished. Add the Scratchpad block from README.md to your Herdr layout.' 'Select Pi Cards XL Inset Nerd Font Mono in your terminal or Herdr, then start a new Pi session.'
+if [ "$storage" = login ]; then printf '%s\n' 'Run ~/.local/bin/pi-followups and use /login before opening Scratchpad.'; fi
+if [ "$provider" != litellm ]; then printf 'Use /model in the portable Pi profile to select your %s model.\n' "$provider"; fi

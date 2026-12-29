@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+PATH="$PATH:/opt/homebrew/opt/node@22/bin:/usr/local/opt/node@22/bin"
+export PATH
+if ! command -v node >/dev/null || ! node -e 'var version = process.versions.node.split(".").map(Number); process.exit(version[0] > 22 || (version[0] === 22 && version[1] >= 19) ? 0 : 1)'; then
+  printf '%s\n' 'Node.js 22.19 or newer is required. Run ./setup for guided installation, or install a current LTS from https://nodejs.org/.' 'Make sure the new node is on PATH, then rerun setup. Nothing was changed.' >&2
+  exit 1
+fi
+exec node "$(dirname "$0")/scripts/environment/portable.mjs" "$@"

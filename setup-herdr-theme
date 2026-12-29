@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+source="$root/integrations/herdr/themes/followups-light.json"
+target="${HERDR_APP_HOME:-$HOME/.config/herdr-app}/themes/pi-scratchpad-light.json"
+case "${1:-}" in
+  '') printf 'Would install %s and activate it in the running Herdr layout.\n' "$target"; exit 0 ;;
+  --apply) ;;
+  *) printf 'Usage: %s [--apply]\n' "$0" >&2; exit 2 ;;
+esac
+command -v herdr-app >/dev/null || { printf 'Put herdr-app on PATH first.\n' >&2; exit 1; }
+mkdir -p "$(dirname -- "$target")"
+if [ -e "$target" ] || [ -L "$target" ]; then
+  cmp -s "$source" "$target" || { printf 'Refusing to replace %s\n' "$target" >&2; exit 1; }
+else
+  (umask 022; set -C; tee "$target" < "$source" >/dev/null)
+fi
+herdr-app do app.theme '{"name":"pi-scratchpad-light"}'
