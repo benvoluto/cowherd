@@ -1,0 +1,35 @@
+{
+  "id": "root",
+  "type": "row",
+  "theme": "pi-scratchpad-light",
+  "divider": { "width": 1, "color": "border" },
+  "children": [
+    {
+      "id": "sidebar",
+      "type": "column",
+      "size": { "px": 240 },
+      "min": 76,
+      "max": 480,
+      "children": [
+        { "id": "scratchpad-sidebar", "type": "block", "size": { "px": 32 }, "content": { "mod": "scratchpad" } },
+        { "id": "spaces", "type": "block", "content": { "mod": "spaces" } },
+        { "id": "agents", "type": "block", "content": { "mod": "agents" } }
+      ]
+    },
+    {
+      "id": "work",
+      "type": "column",
+      "children": [
+        { "id": "tabs", "type": "block", "size": { "px": 42 }, "content": { "mod": "tabs" } },
+        {
+          "id": "main",
+          "type": "block",
+          "content": {
+            "tab": "active",
+            "pane": { "gap": 8, "radius": 10, "border": { "width": 1, "color": "border" } }
+          }
+        }
+      ]
+    }
+  ]
+}
