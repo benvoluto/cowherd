@@ -1,6 +1,12 @@
+<img width="512" height="512" alt="cowherd" src="https://github.com/user-attachments/assets/d3ed7abb-dceb-49df-a028-2ce1195bac17" />
+
 # Cowherd
 
-Portable Pi tool cards and an optional Herdr sidebar Scratchpad. Start with [Portable Setup](PORTABLE-SETUP.md) to create an isolated profile and connect your own model provider. The optional [Followups inbox](FOLLOWUPS.md) reads GitHub and Slack with your own credentials. No work dashboard, project service, or private provider settings are included.
+A portable set up for working on projects with multiple agent workers for more than just code, via Pi, Herdr and your API key. It offers project management (review a plan and let a supervisor coordinate up to five agents in separate
+ Git worktrees, so independent tasks can move in parallel without editing the same checkout, and progress survives restarts), more readable tool output, and a persistent
+ Scratchpad for quick questions. Point your agent here to try it, it won't overwrite your current configs if you have them.
+
+Start with [Portable Setup](PORTABLE-SETUP.md) to create an isolated profile and connect your own model provider.
 
 ## New Mac: guided setup
 
