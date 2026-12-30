@@ -1,6 +1,6 @@
 import { View, div } from 'gpui-kit';
 import { h_flex, Input, InputState, v_flex } from 'gpui-base';
-import { focused, run, spaces, theme } from 'herdr';
+import { focused, panes, run, spaces, theme } from 'herdr';
 
 const GROUP = 'Cowherd Agents';
 const SLOTS = ['Agent 1', 'Agent 2', 'Agent 3', 'Agent 4', 'Agent 5'];
@@ -74,8 +74,8 @@ export default class CowherdSupervisor extends View {
           .child(`${worker.name} · ${STATUS[worker.status] ?? 'Open'}`)
           .when(group?.active === true && worker.active, (row) => row.font_semibold())
           .on_click(() => {
-            run('space.select', { id: group.id });
-            run('tab.select', { id: worker.id });
+            const pane = panes().find((item) => item.tab === worker.id && item.terminal !== null);
+            if (pane !== undefined) run('terminal.peek', { terminal: pane.terminal });
           }))
         .child(div().id(`${worker.id}-stop`).cursor_pointer().text_size(12).text_color(colors.foreground)
           .accessibility_label(confirming ? `Confirm stop ${worker.name}` : `Stop ${worker.name}`)

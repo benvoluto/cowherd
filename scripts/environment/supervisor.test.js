@@ -7,7 +7,7 @@ const source = readFileSync(new URL('../../integrations/herdr/supervisor/main.js
   .replace(/^import .*;\n/gm, '')
   .replace('export default class', 'class');
 
-test('supervisor rechecks capacity at click time and reuses a free slot', () => {
+test('supervisor reuses a free slot, opens its full tab, and peeks at workers', () => {
   const clicks = new Map();
   const commands = [];
   let group;
@@ -29,6 +29,7 @@ test('supervisor rechecks capacity at click time and reuses a free slot', () => 
     View: class {}, div: element, h_flex: element, v_flex: element,
     Input: { new: element }, InputState: { new: () => ({ value: () => '' }) },
     spaces: () => group === undefined ? [] : [group], focused: () => ({ cwd: '/workspace' }),
+    panes: () => [{ tab: 'worker-tab', terminal: null }, { tab: 'worker-tab', terminal: 't5d' }],
     theme: () => ({}), run: (command, args) => commands.push({ command, args }),
   });
   const panel = new Supervisor();
@@ -54,4 +55,10 @@ test('supervisor rechecks capacity at click time and reuses a free slot', () => 
   clicks.get('cowherd-project-supervisor')();
   assert.equal(commands[6].command, 'tab.select');
   assert.equal(commands[6].args.id, 'supervisor');
+  group.tabs.push({ name: 'Agent 2', id: 'worker-tab', status: 'blocked' });
+  panel.render();
+  clicks.get('worker-tab-open')();
+  assert.equal(commands.length, 8);
+  assert.equal(commands[7].command, 'terminal.peek');
+  assert.equal(commands[7].args.terminal, 't5d');
 });

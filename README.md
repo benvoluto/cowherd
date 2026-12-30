@@ -51,7 +51,7 @@ After all steps are integrated, verify the integration checkout. For an ordinary
 
 ## Start workers manually
 
-The Cowherd sidebar can start up to five Pi agents in a dedicated **Cowherd Agents** space. Open the directory you want the agent to work in, optionally enter its first task, then select **Start Pi agent**. Click an agent to open its tab and interact with it. The list shows Herdr’s reported status, and **Stop** requires confirmation before closing the tab. Closing a tab frees its slot. Keep the managed tab names unchanged so Cowherd can identify them.
+The Cowherd sidebar can start up to five Pi agents in a dedicated **Cowherd Agents** space. Open the directory you want the agent to work in, optionally enter its first task, then select **Start Pi agent**. Click a worker in the sidebar to open Herdr’s Peek overlay without switching tabs. Use Herdr’s tab strip for the full worker view. Clicking **Project Supervisor** still switches to its full tab. The list shows Herdr’s reported status, and **Stop** requires confirmation before closing the tab. Closing a tab frees its slot. Keep the managed tab names unchanged so Cowherd can identify them.
 
 The sidebar’s five slots are manually supervised. Agents use the installed Pi profile and may share the same working tree. Choose separate Git worktrees before starting agents that will edit in parallel.
 

@@ -21,7 +21,9 @@ install_assets() {
           'mods/supervisor/main.js:2ca8e8008a44e2b6a20c81f359de6c082471d1a6d61a10257933e856ed634550  -'|\
           'layouts/cowherd.json:ab6bc884a6062468db01b355439364c8c5bf7579489e856910b0610adc6bb958  -'|\
           'mods/supervisor/main.js:a2c96f84d36a3450284dfdc11a124c6f3b79f3279a28b4f08c61458da82719dd  -'|\
-          'mods/supervisor/main.js:8e68cb0a24cef03c1fe00b287ac3acdb23be1bd552626913ef01ce47d037a992  -')
+          'mods/supervisor/main.js:8e68cb0a24cef03c1fe00b287ac3acdb23be1bd552626913ef01ce47d037a992  -'|\
+          'mods/supervisor/main.js:d9303460307b020ebccfb55c3bad101ee8c2d570d3fdd323b689df1ecb81aab3  -'|\
+          'mods/scratchpad/main.js:6c1e29c26839eea1ea2f63da91f7dbbb3c7e6c5593b376a7bd0694b3e7bbdf2e  -')
             [ ! -L "$target" ] || return 1
             if [ "$1" = copy ]; then cp "$root/integrations/herdr/$source" "$target"; fi ;;
           *) printf 'Refusing to replace %s\n' "$target" >&2; return 1 ;;
@@ -35,6 +37,8 @@ install_assets() {
 themes/followups-light.json|themes/pi-scratchpad-light.json
 scratchpad/main.js|mods/scratchpad/main.js
 scratchpad/mod.json|mods/scratchpad/mod.json
+scratchpad/note.svg|mods/scratchpad/note.svg
+scratchpad/spinner.svg|mods/scratchpad/spinner.svg
 supervisor/main.js|mods/supervisor/main.js
 supervisor/mod.json|mods/supervisor/mod.json
 layouts/cowherd.json|layouts/cowherd.json
