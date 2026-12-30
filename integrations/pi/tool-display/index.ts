@@ -11,6 +11,7 @@ import { previewLocalImage } from './local-image.ts';
 import { workerTools } from './workers.ts';
 import { record } from './output.ts';
 import { lineText } from './presentation.ts';
+import { formatHerdrNotices } from './herdr-notice.ts';
 
 const scratchpadSummaryTools = new Map<string, [string, string]>([
   ['web_search', ['web search', 'web searches']],
@@ -186,6 +187,9 @@ function styleShellFences(ui: ExtensionContext['ui']) {
 }
 
 export default function registerToolDisplay(pi: ExtensionAPI) {
+  pi.registerMarkdownTransformer((markdown) => formatHerdrNotices(markdown), {
+    messageTypes: ['user', 'assistant', 'custom'],
+  });
   let mode: Mode = 'standard';
   let restoreMessages: (() => void) | undefined;
   let restoreShellFences: (() => void) | undefined;
